@@ -16,18 +16,17 @@ Create a database named `dukaanai` in your PostgreSQL installation. For example,
 createdb dukaanai
 ```
 
-If `createdb` is unavailable, create the database named `dukaanai` in pgAdmin or your PostgreSQL installer. The application connects using `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`; see [.env.example](.env.example). Export those values in your terminal before starting the application. Do not commit real passwords or `.env` files.
+If `createdb` is unavailable, create the database named `dukaanai` in pgAdmin or your PostgreSQL installer. Copy `.env.example` to `.env` and set your PostgreSQL username and password in `.env`. Spring Boot loads this local file automatically. `.env` is ignored by Git; never commit real passwords or share them in chat.
 
 The database user needs permission to create tables in the database's `public` schema. On first startup, Flyway runs `src/main/resources/db/migration/V1__create_phase_one_schema.sql` and records the migration in `flyway_schema_history`. Do not manually rerun an already-applied migration; add a new numbered migration for later schema changes.
 
 ## Run locally
 
 ```sh
+cp .env.example .env
+# Edit .env and replace the username/password placeholders with your local PostgreSQL credentials.
 export JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-25.jdk/Contents/Home
 export PATH="$JAVA_HOME/bin:$PATH"
-export DB_URL=jdbc:postgresql://localhost:5432/dukaanai
-export DB_USERNAME=your_postgres_username
-export DB_PASSWORD=your_postgres_password
 ./mvnw spring-boot:run
 ```
 
