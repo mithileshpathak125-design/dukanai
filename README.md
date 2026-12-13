@@ -1,69 +1,78 @@
 # DukaanAI
 
-DukaanAI Phase 1 foundation, using Java 25, Spring Boot, PostgreSQL, and Flyway. The backend uses Spring MVC REST controllers and a package-by-feature structure.
+DukaanAI Phase 1 backend, built with Java 25, Spring Boot MVC, PostgreSQL, and Flyway. APIs are organized by feature and use tenant-scoped JDBC persistence.
 
-## Requirements
+## Requirements and setup
 
 - JDK 25
 - PostgreSQL 15 or newer
 - Maven Wrapper (included)
 
-## Configure PostgreSQL
-
-Create a database named `dukaanai` in your PostgreSQL installation. For example, using a local PostgreSQL role:
+Create a PostgreSQL database named `dukaanai`, then copy `.env.example` to `.env` and set your local database username/password. `.env` is ignored by Git; do not commit credentials.
 
 ```sh
 createdb dukaanai
-```
-
-If `createdb` is unavailable, create the database named `dukaanai` in pgAdmin or your PostgreSQL installer. Copy `.env.example` to `.env` and set your PostgreSQL username and password in `.env`. Spring Boot loads this local file automatically. `.env` is ignored by Git; never commit real passwords or share them in chat.
-
-The database user needs permission to create tables in the database's `public` schema. On first startup, Flyway runs `src/main/resources/db/migration/V1__create_phase_one_schema.sql` and records the migration in `flyway_schema_history`. Do not manually rerun an already-applied migration; add a new numbered migration for later schema changes.
-
-## Run locally
-
-```sh
 cp .env.example .env
-# Edit .env and replace the username/password placeholders with your local PostgreSQL credentials.
+# Edit .env with your local PostgreSQL connection details.
 export JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-25.jdk/Contents/Home
 export PATH="$JAVA_HOME/bin:$PATH"
 ./mvnw spring-boot:run
 ```
 
-Check the app at `http://localhost:8080/api/v1` and health at `http://localhost:8080/actuator/health`.
+Flyway applies the numbered migrations on startup. Do not edit or rerun migrations that have already been applied; add a new migration for later schema changes.
+
+The app listens on `http://localhost:8080`. Verify it at `http://localhost:8080/actuator/health`.
+
+## Test with Postman
+
+Import [`postman/DukaanAI Phase 1.postman_collection.json`](postman/DukaanAI%20Phase%201.postman_collection.json) into Postman and run the requests in order. The collection registers a new sample business, logs in, saves the bearer token and resource IDs, then exercises products, customers/suppliers, purchases, sales, PDF invoices, inventory, payments, and reports. The `PDF downloads and printing` folder has authenticated PDF exports for the data lists and reports. The registration request uses a generated test email; the password is a sample only and should not be reused.
+
+Protected endpoints require `Authorization: Bearer <accessToken>`. Login with an email and password returns a 12-hour opaque bearer token. A business ID is optional for login when the user has membership in exactly one business.
+
+## API reference
+
+All JSON APIs use the `/api/v1` prefix unless noted.
+
+| Area | Routes |
+|---|---|
+| Health | `GET /actuator/health` |
+| Business | `POST /businesses/register` |
+| Authentication | `POST /auth/login`, `POST /auth/logout` |
+| Units/categories | `GET, POST /units`; `GET /units/pdf`; `GET, POST /categories`; `GET /categories/pdf` |
+| Products | `GET, POST /products`; `GET /products/pdf`; `PUT, DELETE /products/{productId}` |
+| Customers/suppliers | `GET, POST /parties`; `GET /parties/pdf`; `PUT, DELETE /parties/{partyId}` |
+| Sales | `POST, GET /sales/invoices`; `GET /sales/invoices/pdf`; `GET /sales/invoices/{invoiceId}`; `POST /sales/invoices/{invoiceId}/post`; `GET /sales/invoices/{invoiceId}/pdf` |
+| Purchases | `POST, GET /purchases/invoices`; `GET /purchases/invoices/pdf`; `GET /purchases/invoices/{invoiceId}`; `GET /purchases/invoices/{invoiceId}/pdf`; `POST /purchases/invoices/{invoiceId}/post` |
+| Inventory | `GET /inventory/warehouses`; `GET /inventory/warehouses/pdf`; `GET /inventory/stock`; `GET /inventory/stock/pdf`; `GET /inventory/products/{productId}/movements[/pdf]`; `POST /inventory/adjustments` |
+| Payments | `POST /payments/receipts`; `POST /payments/outgoing`; `GET /payments`; `GET /payments/pdf`; `GET /payments/{paymentId}`; `GET /payments/{paymentId}/pdf` |
+| Reports | `GET /reports/dashboard[/pdf]`; `/reports/sales[/pdf]`; `/reports/purchases[/pdf]`; `/reports/receivables[/pdf]`; `/reports/payables[/pdf]`; `/reports/stock[/pdf]` |
+
+Payment creation requires an `Idempotency-Key` header. Allocations can be empty for an advance, or can allocate some/all of the payment to posted invoices. Posting invoices updates stock and journal entries; payments update invoice balances and create corresponding journal entries. Inventory adjustments are quantity-only and cannot reduce stock below zero.
+
+For date-filtered reports and payment lists, use ISO dates such as `?fromDate=2026-01-01&toDate=2026-01-31`. Reports default to the current calendar month when dates are omitted.
+
+PDF endpoints download files by default. Append `?inline=true` to open a PDF in a browser's built-in viewer, where it can be printed using the viewer's print action. PDF exports require the same bearer authentication as the JSON endpoints. Share-link functionality is not included.
 
 ## MVC structure
 
-Business registration is organized by feature and responsibility:
+- `api`: Spring MVC controllers, validated request/response types, and problem responses
+- `application`: business workflows and transactional services
+- `domain`: domain request/result records
+- `infrastructure`: PostgreSQL repositories using parameterized `JdbcClient` queries
+- `security`: opaque bearer sessions and stateless Spring Security configuration
 
-- `business/api`: Spring MVC controller, validated request/response DTOs, and RFC 9457-style problem responses
-- `business/application`: transactional registration use case and password encoding
-- `business/domain`: business registration data and result models
-- `business/infrastructure`: PostgreSQL persistence using parameterized `JdbcClient` queries
-- `business/config`: shared password encoder configuration
+## Database
 
-`POST /api/v1/businesses/register` creates the business, hashes the owner password, creates the owner membership and default branch/warehouse, and records an audit event in one database transaction. Validation errors return `400`; duplicate emails or database uniqueness conflicts return `409`. Passwords and password hashes are never returned in API responses.
+Flyway creates the tenant, catalog, invoice, inventory, payment, account/journal, idempotency, audit, and authentication tables. Tenant-owned queries derive `business_id` from the authenticated session rather than trusting request data. Passwords are adaptive hashes; access tokens are stored as SHA-256 digests.
 
-## Phase 1 database foundation
-
-The initial migration creates tables for:
-
-- Businesses, users, business memberships, roles, and branches
-- Product categories, units, products, and customer/supplier parties
-- Sales invoices and lines, purchase invoices and lines
-- Warehouses, stock balances, and append-only stock movements
-- Payments and invoice allocations
-- Accounts, journal entries, and journal lines
-- Idempotency keys and audit logs
-
-Money uses PostgreSQL `NUMERIC`, and tenant-owned records carry `business_id`. Unique and foreign-key constraints prevent common cross-business references. Application services must still derive business access from the authenticated user and post invoice, stock, payment, and journal changes in a single transaction. Login, products/customers, sales, purchases, invoicing, inventory, payments, and reporting workflows remain to be implemented.
-
-## Test
+## Tests
 
 ```sh
+export JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-25.jdk/Contents/Home
+export PATH="$JAVA_HOME/bin:$PATH"
 ./mvnw test
 ```
 
 ## GitHub
 
-The project is intended to be pushed to `https://github.com/mithileshpathak125-design/dukanai.git`. Never add database credentials, tokens, or other secrets to Git.
+The remote repository is `https://github.com/mithileshpathak125-design/dukanai.git`. Never add database credentials, tokens, or other secrets to Git.

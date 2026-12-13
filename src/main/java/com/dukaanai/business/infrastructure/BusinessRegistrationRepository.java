@@ -23,6 +23,8 @@ public class BusinessRegistrationRepository {
         insertOwnerMembership(business.id(), ownerUserId);
         UUID defaultBranchId = insertDefaultBranch(business.id(), registration.legalName());
         insertDefaultWarehouse(business.id(), defaultBranchId);
+        insertDefaultUnits(business.id());
+        insertDefaultAccounts(business.id());
         insertRegistrationAudit(business.id(), ownerUserId);
         return new RegisteredBusiness(
                 business.id(),
@@ -123,6 +125,39 @@ public class BusinessRegistrationRepository {
                         """)
                 .param("businessId", businessId)
                 .param("branchId", branchId)
+                .update();
+    }
+
+    private void insertDefaultUnits(UUID businessId) {
+        jdbcClient.sql("""
+                        INSERT INTO units (business_id, name, abbreviation, decimal_places)
+                        VALUES
+                            (:businessId, 'Piece', 'pcs', 0),
+                            (:businessId, 'Kilogram', 'kg', 3),
+                            (:businessId, 'Litre', 'L', 3),
+                            (:businessId, 'Service', 'service', 2)
+                        """)
+                .param("businessId", businessId)
+                .update();
+    }
+
+    private void insertDefaultAccounts(UUID businessId) {
+        jdbcClient.sql("""
+                        INSERT INTO accounts (business_id, code, name, account_type, is_system)
+                        VALUES
+                            (:businessId, 'CASH', 'Cash', 'asset', TRUE),
+                            (:businessId, 'BANK', 'Bank', 'asset', TRUE),
+                            (:businessId, 'ACCOUNTS_RECEIVABLE', 'Accounts receivable', 'asset', TRUE),
+                            (:businessId, 'INVENTORY', 'Inventory', 'asset', TRUE),
+                            (:businessId, 'INPUT_TAX', 'Input tax', 'asset', TRUE),
+                            (:businessId, 'SUPPLIER_ADVANCES', 'Supplier advances', 'asset', TRUE),
+                            (:businessId, 'ACCOUNTS_PAYABLE', 'Accounts payable', 'liability', TRUE),
+                            (:businessId, 'CUSTOMER_ADVANCES', 'Customer advances', 'liability', TRUE),
+                            (:businessId, 'OUTPUT_TAX', 'Output tax', 'liability', TRUE),
+                            (:businessId, 'SALES', 'Sales', 'income', TRUE),
+                            (:businessId, 'PURCHASES', 'Purchases', 'expense', TRUE)
+                        """)
+                .param("businessId", businessId)
                 .update();
     }
 

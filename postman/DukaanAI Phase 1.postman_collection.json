@@ -1,0 +1,964 @@
+{
+  "info": {
+    "_postman_id": "9e46c975-5916-4f69-8e3f-30e2ca70f34f",
+    "name": "DukaanAI Phase 1",
+    "description": "End-to-end Phase 1 API examples. Run in order; registration creates a fresh sample business. Configure baseUrl if the server is not running on localhost:8080.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.collectionVariables.set('today', new Date().toISOString().slice(0, 10));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "businessId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ownerEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ownerPassword",
+      "value": "Password",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Register business",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"legalName\": \"DukaanAI Postman Demo\",\n  \"tradeName\": \"DukaanAI Demo\",\n  \"businessType\": \"retail\",\n  \"countryCode\": \"IN\",\n  \"currencyCode\": \"INR\",\n  \"gstRegistrationStatus\": \"NOT_REGISTERED\",\n  \"ownerFullName\": \"Postman Demo Owner\",\n  \"ownerEmail\": \"dukanai-demo-{{$guid}}@example.test\",\n  \"ownerPassword\": \"{{ownerPassword}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/businesses/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "businesses",
+            "register"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Business created', function () { pm.response.to.have.status(201); });",
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('businessId', data.businessId);",
+              "pm.collectionVariables.set('ownerEmail', data.ownerEmail);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Login",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\",\n  \"businessId\": \"{{businessId}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "auth",
+            "login"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login successful', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('accessToken', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - List units",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/units",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "units"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Units listed', function () { pm.response.to.have.status(200); });",
+              "const units = pm.response.json();",
+              "const unit = units.find(x => x.abbreviation === 'pcs') || units[0];",
+              "if (unit) pm.collectionVariables.set('unitId', unit.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Create category",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman Demo Products\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/categories",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "categories"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Category created', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('categoryId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Create customer",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"partyType\": \"customer\",\n  \"name\": \"Postman Demo Customer\",\n  \"email\": \"customer@example.test\",\n  \"phone\": \"9000000001\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/parties",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "parties"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Customer created', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('customerId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Create supplier",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"partyType\": \"supplier\",\n  \"name\": \"Postman Demo Supplier\",\n  \"email\": \"supplier@example.test\",\n  \"phone\": \"9000000002\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/parties",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "parties"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Supplier created', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('supplierId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Create stock product",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"unitId\": \"{{unitId}}\",\n  \"sku\": \"POSTMAN-DEMO-001\",\n  \"name\": \"Postman Demo Item\",\n  \"productType\": \"stock\",\n  \"salePrice\": 100,\n  \"purchasePrice\": 50,\n  \"taxRate\": 0\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/products",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "products"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Product created', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('productId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Create purchase invoice",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"supplierId\": \"{{supplierId}}\",\n  \"purchaseDate\": \"{{today}}\",\n  \"dueDate\": \"{{today}}\",\n  \"supplierReference\": \"DEMO-PO-001\",\n  \"lines\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 10,\n      \"unitCost\": 50\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/purchases/invoices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "purchases",
+            "invoices"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Purchase invoice created', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('purchaseInvoiceId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Post purchase invoice",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/purchases/invoices/{{purchaseInvoiceId}}/post",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "purchases",
+            "invoices",
+            "{{purchaseInvoiceId}}",
+            "post"
+          ]
+        }
+      }
+    },
+    {
+      "name": "10 - Create sales invoice",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"invoiceDate\": \"{{today}}\",\n  \"dueDate\": \"{{today}}\",\n  \"notes\": \"Postman demo sale\",\n  \"lines\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1,\n      \"discountAmount\": 0\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/sales/invoices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "sales",
+            "invoices"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Sales invoice created', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('salesInvoiceId', pm.response.json().id);",
+              "pm.collectionVariables.set('salesInvoiceTotal', pm.response.json().grandTotal);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Post sales invoice",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/sales/invoices/{{salesInvoiceId}}/post",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "sales",
+            "invoices",
+            "{{salesInvoiceId}}",
+            "post"
+          ]
+        }
+      }
+    },
+    {
+      "name": "12 - Download sales invoice PDF",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/sales/invoices/{{salesInvoiceId}}/pdf",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "sales",
+            "invoices",
+            "{{salesInvoiceId}}",
+            "pdf"
+          ]
+        }
+      }
+    },
+    {
+      "name": "13 - List warehouses",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/inventory/warehouses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventory",
+            "warehouses"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Warehouses listed', function () { pm.response.to.have.status(200); });",
+              "const warehouses = pm.response.json();",
+              "const warehouse = warehouses.find(x => x.defaultWarehouse) || warehouses[0];",
+              "if (warehouse) pm.collectionVariables.set('warehouseId', warehouse.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - View inventory stock",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/inventory/stock",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventory",
+            "stock"
+          ]
+        }
+      }
+    },
+    {
+      "name": "15 - View product movements",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/inventory/products/{{productId}}/movements",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventory",
+            "products",
+            "{{productId}}",
+            "movements"
+          ]
+        }
+      }
+    },
+    {
+      "name": "16 - Adjust inventory",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"productId\": \"{{productId}}\",\n  \"quantityDelta\": 2,\n  \"reason\": \"Postman demo stock count correction\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/inventory/adjustments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventory",
+            "adjustments"
+          ]
+        }
+      }
+    },
+    {
+      "name": "17 - Record customer receipt",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"partyId\": \"{{customerId}}\",\n  \"paymentDate\": \"{{today}}\",\n  \"amount\": \"{{salesInvoiceTotal}}\",\n  \"method\": \"cash\",\n  \"reference\": \"DEMO-RECEIPT-001\",\n  \"allocations\": [\n    {\n      \"invoiceId\": \"{{salesInvoiceId}}\",\n      \"amount\": \"{{salesInvoiceTotal}}\"\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/payments/receipts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "payments",
+            "receipts"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Receipt recorded', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('receiptPaymentId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 - Record supplier payment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"partyId\": \"{{supplierId}}\",\n  \"paymentDate\": \"{{today}}\",\n  \"amount\": 500,\n  \"method\": \"bank\",\n  \"reference\": \"DEMO-SUPPLIER-PAYMENT-001\",\n  \"allocations\": [\n    {\n      \"invoiceId\": \"{{purchaseInvoiceId}}\",\n      \"amount\": 500\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/payments/outgoing",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "payments",
+            "outgoing"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Outgoing payment recorded', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('outgoingPaymentId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 - List payments",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/payments?fromDate={{today}}&toDate={{today}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "payments"
+          ],
+          "query": [
+            {
+              "key": "fromDate",
+              "value": "{{today}}"
+            },
+            {
+              "key": "toDate",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "20 - Dashboard report",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/reports/dashboard?fromDate={{today}}&toDate={{today}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reports",
+            "dashboard"
+          ],
+          "query": [
+            {
+              "key": "fromDate",
+              "value": "{{today}}"
+            },
+            {
+              "key": "toDate",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "21 - Sales report",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/reports/sales?fromDate={{today}}&toDate={{today}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reports",
+            "sales"
+          ],
+          "query": [
+            {
+              "key": "fromDate",
+              "value": "{{today}}"
+            },
+            {
+              "key": "toDate",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "22 - Purchases report",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/reports/purchases?fromDate={{today}}&toDate={{today}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reports",
+            "purchases"
+          ],
+          "query": [
+            {
+              "key": "fromDate",
+              "value": "{{today}}"
+            },
+            {
+              "key": "toDate",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "23 - Receivables report",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/reports/receivables",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reports",
+            "receivables"
+          ]
+        }
+      }
+    },
+    {
+      "name": "24 - Payables report",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/reports/payables",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reports",
+            "payables"
+          ]
+        }
+      }
+    },
+    {
+      "name": "25 - Stock report",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/reports/stock",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reports",
+            "stock"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PDF downloads and printing",
+      "description": "Authenticated PDF exports. Files download by default; inline=true opens the browser PDF viewer so you can print. Sharing is not implemented.",
+      "item": [
+        {
+          "name": "Units",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/units/pdf"
+          }
+        },
+        {
+          "name": "Categories",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/categories/pdf"
+          }
+        },
+        {
+          "name": "Products",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/products/pdf"
+          }
+        },
+        {
+          "name": "Customers and suppliers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/parties/pdf"
+          }
+        },
+        {
+          "name": "Sales invoices",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/sales/invoices/pdf"
+          }
+        },
+        {
+          "name": "Sales invoice (individual)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/sales/invoices/{{salesInvoiceId}}/pdf"
+          }
+        },
+        {
+          "name": "Purchase invoices",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/purchases/invoices/pdf"
+          }
+        },
+        {
+          "name": "Purchase invoice (individual)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/purchases/invoices/{{purchaseInvoiceId}}/pdf"
+          }
+        },
+        {
+          "name": "Warehouses",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/inventory/warehouses/pdf"
+          }
+        },
+        {
+          "name": "Inventory on hand",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/inventory/stock/pdf"
+          }
+        },
+        {
+          "name": "Product stock movements",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/inventory/products/{{productId}}/movements/pdf"
+          }
+        },
+        {
+          "name": "Payments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/payments/pdf"
+          }
+        },
+        {
+          "name": "Payment (individual)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/payments/{{receiptPaymentId}}/pdf"
+          }
+        },
+        {
+          "name": "Dashboard report",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/reports/dashboard/pdf"
+          }
+        },
+        {
+          "name": "Sales report",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/reports/sales/pdf"
+          }
+        },
+        {
+          "name": "Purchases report",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/reports/purchases/pdf"
+          }
+        },
+        {
+          "name": "Receivables report",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/reports/receivables/pdf"
+          }
+        },
+        {
+          "name": "Payables report",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/reports/payables/pdf"
+          }
+        },
+        {
+          "name": "Stock report",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/reports/stock/pdf"
+          }
+        }
+      ]
+    }
+  ]
+}

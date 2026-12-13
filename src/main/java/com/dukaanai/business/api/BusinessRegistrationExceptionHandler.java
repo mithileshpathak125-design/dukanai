@@ -2,6 +2,18 @@ package com.dukaanai.business.api;
 
 import com.dukaanai.business.application.BusinessEmailAlreadyRegisteredException;
 import com.dukaanai.business.application.InvalidBusinessRegistrationException;
+import com.dukaanai.catalog.application.CatalogResourceNotFoundException;
+import com.dukaanai.catalog.application.InvalidCatalogRequestException;
+import com.dukaanai.common.pdf.PdfDocumentGenerationException;
+import com.dukaanai.inventory.application.InventoryResourceNotFoundException;
+import com.dukaanai.inventory.application.InvalidInventoryRequestException;
+import com.dukaanai.payments.application.IdempotencyConflictException;
+import com.dukaanai.payments.application.InvalidPaymentRequestException;
+import com.dukaanai.payments.application.PaymentResourceNotFoundException;
+import com.dukaanai.reports.application.InvalidReportRequestException;
+import com.dukaanai.transactions.application.InvalidInvoiceRequestException;
+import com.dukaanai.transactions.application.InvoiceDocumentException;
+import com.dukaanai.transactions.application.InvoiceNotFoundException;
 import java.util.Map;
 import java.util.TreeMap;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -48,8 +60,55 @@ public class BusinessRegistrationExceptionHandler {
     public ResponseEntity<ProblemDetail> handleDataConflict(DataIntegrityViolationException exception) {
         return ResponseEntity.status(409).body(problem(
                 409,
-                "The registration conflicts with an existing business record.",
-                "Business registration conflict"));
+                "The request conflicts with an existing record.",
+                "Record conflict"));
+    }
+
+    @ExceptionHandler(CatalogResourceNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleNotFound(CatalogResourceNotFoundException exception) {
+        return ResponseEntity.status(404).body(problem(404, exception.getMessage(), "Resource not found"));
+    }
+
+    @ExceptionHandler(InvalidCatalogRequestException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidCatalogRequest(InvalidCatalogRequestException exception) {
+        return ResponseEntity.badRequest().body(problem(400, exception.getMessage(), "Invalid request"));
+    }
+
+    @ExceptionHandler(InvoiceNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleInvoiceNotFound(InvoiceNotFoundException exception) {
+        return ResponseEntity.status(404).body(problem(404, exception.getMessage(), "Resource not found"));
+    }
+
+    @ExceptionHandler(InvalidInvoiceRequestException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidInvoiceRequest(InvalidInvoiceRequestException exception) {
+        return ResponseEntity.badRequest().body(problem(400, exception.getMessage(), "Invalid invoice"));
+    }
+
+    @ExceptionHandler({InventoryResourceNotFoundException.class, PaymentResourceNotFoundException.class})
+    public ResponseEntity<ProblemDetail> handleResourceNotFound(RuntimeException exception) {
+        return ResponseEntity.status(404).body(problem(404, exception.getMessage(), "Resource not found"));
+    }
+
+    @ExceptionHandler({
+        InvalidInventoryRequestException.class,
+        InvalidPaymentRequestException.class,
+        InvalidReportRequestException.class
+    })
+    public ResponseEntity<ProblemDetail> handleInvalidDomainRequest(RuntimeException exception) {
+        return ResponseEntity.badRequest().body(problem(400, exception.getMessage(), "Invalid request"));
+    }
+
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ResponseEntity<ProblemDetail> handleIdempotencyConflict(IdempotencyConflictException exception) {
+        return ResponseEntity.status(409).body(problem(409, exception.getMessage(), "Idempotency conflict"));
+    }
+
+    @ExceptionHandler({PdfDocumentGenerationException.class, InvoiceDocumentException.class})
+    public ResponseEntity<ProblemDetail> handlePdfGenerationFailure(RuntimeException exception) {
+        return ResponseEntity.internalServerError().body(problem(
+                500,
+                "The PDF could not be generated. Please try again.",
+                "PDF generation failed"));
     }
 
     private ProblemDetail problem(int status, String detail, String title) {

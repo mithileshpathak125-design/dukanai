@@ -15,17 +15,22 @@ import com.dukaanai.business.api.dto.BusinessRegistrationResponse;
 import com.dukaanai.business.application.BusinessEmailAlreadyRegisteredException;
 import com.dukaanai.business.application.BusinessRegistrationService;
 import com.dukaanai.common.ApiInfoController;
+import com.dukaanai.security.AuthController;
+import com.dukaanai.security.AuthExceptionHandler;
+import com.dukaanai.security.SessionService;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest({ApiInfoController.class, BusinessRegistrationController.class})
-@Import(BusinessRegistrationExceptionHandler.class)
+@WebMvcTest({ApiInfoController.class, BusinessRegistrationController.class, AuthController.class})
+@AutoConfigureMockMvc(addFilters = false)
+@Import({BusinessRegistrationExceptionHandler.class, AuthExceptionHandler.class})
 class DukaanAiApplicationTests {
 
     @Autowired
@@ -33,6 +38,9 @@ class DukaanAiApplicationTests {
 
     @MockitoBean
     private BusinessRegistrationService registrationService;
+
+    @MockitoBean
+    private SessionService sessionService;
 
     @Test
     void apiRootReturnsApplicationInfo() throws Exception {
@@ -132,5 +140,32 @@ class DukaanAiApplicationTests {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.financialYearStartDateValid").exists());
+    }
+
+    @Test
+    void loginReturnsBearerSession() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID businessId = UUID.randomUUID();
+        when(sessionService.login("owner@example.com", "correct horse battery staple", businessId))
+                .thenReturn(new SessionService.LoginResult(
+                        "opaque-token",
+                        Instant.parse("2026-01-01T22:00:00Z"),
+                        userId,
+                        businessId,
+                        "owner"));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                  "email": "owner@example.com",
+                                  "password": "correct horse battery staple",
+                                  "businessId": "%s"
+                                }
+                                """.formatted(businessId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.accessToken").value("opaque-token"))
+                .andExpect(jsonPath("$.businessId").value(businessId.toString()));
     }
 }
