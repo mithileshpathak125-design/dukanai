@@ -2,9 +2,11 @@ package com.dukaanai.business.api;
 
 import com.dukaanai.business.application.BusinessEmailAlreadyRegisteredException;
 import com.dukaanai.business.application.InvalidBusinessRegistrationException;
+import com.dukaanai.business.application.PhoneAlreadyRegisteredException;
 import com.dukaanai.catalog.application.CatalogResourceNotFoundException;
 import com.dukaanai.catalog.application.InvalidCatalogRequestException;
 import com.dukaanai.common.pdf.PdfDocumentGenerationException;
+import com.dukaanai.common.InvalidPhoneNumberException;
 import com.dukaanai.inventory.application.InventoryResourceNotFoundException;
 import com.dukaanai.inventory.application.InvalidInventoryRequestException;
 import com.dukaanai.payments.application.IdempotencyConflictException;
@@ -54,6 +56,22 @@ public class BusinessRegistrationExceptionHandler {
                 409,
                 exception.getMessage(),
                 "Email already registered"));
+    }
+
+    @ExceptionHandler(PhoneAlreadyRegisteredException.class)
+    public ResponseEntity<ProblemDetail> handleDuplicatePhone(PhoneAlreadyRegisteredException exception) {
+        return ResponseEntity.status(409).body(problem(
+                409,
+                exception.getMessage(),
+                "Phone already registered"));
+    }
+
+    @ExceptionHandler(InvalidPhoneNumberException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidPhone(InvalidPhoneNumberException exception) {
+        return ResponseEntity.badRequest().body(problem(
+                400,
+                exception.getMessage(),
+                "Invalid phone number"));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

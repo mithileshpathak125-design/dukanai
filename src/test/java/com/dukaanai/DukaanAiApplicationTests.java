@@ -17,6 +17,8 @@ import com.dukaanai.business.application.BusinessRegistrationService;
 import com.dukaanai.common.ApiInfoController;
 import com.dukaanai.security.AuthController;
 import com.dukaanai.security.AuthExceptionHandler;
+import com.dukaanai.security.OtpDeliveryUnavailableException;
+import com.dukaanai.security.PhoneOtpService;
 import com.dukaanai.security.SessionService;
 import java.time.Instant;
 import java.util.UUID;
@@ -41,6 +43,9 @@ class DukaanAiApplicationTests {
 
     @MockitoBean
     private SessionService sessionService;
+
+    @MockitoBean
+    private PhoneOtpService phoneOtpService;
 
     @Test
     void apiRootReturnsApplicationInfo() throws Exception {
@@ -70,6 +75,7 @@ class DukaanAiApplicationTests {
                                   "legalName": "DukaanAI Stores",
                                   "tradeName": "DukaanAI",
                                   "businessType": "retail",
+                                  "phone": "+919876543210",
                                   "ownerFullName": "Store Owner",
                                   "ownerEmail": "owner@example.com",
                                   "ownerPassword": "correct horse battery staple"
@@ -91,6 +97,7 @@ class DukaanAiApplicationTests {
                                 {
                                   "legalName": "",
                                   "businessType": "retail",
+                                  "phone": "+919876543210",
                                   "ownerFullName": "Store Owner",
                                   "ownerEmail": "not-an-email",
                                   "ownerPassword": "short"
@@ -114,6 +121,7 @@ class DukaanAiApplicationTests {
                                 {
                                   "legalName": "DukaanAI Stores",
                                   "businessType": "retail",
+                                  "phone": "+919876543210",
                                   "ownerFullName": "Store Owner",
                                   "ownerEmail": "owner@example.com",
                                   "ownerPassword": "correct horse battery staple"
@@ -131,6 +139,7 @@ class DukaanAiApplicationTests {
                                 {
                                   "legalName": "DukaanAI Stores",
                                   "businessType": "retail",
+                                  "phone": "+919876543210",
                                   "ownerFullName": "Store Owner",
                                   "ownerEmail": "owner@example.com",
                                   "ownerPassword": "correct horse battery staple",
@@ -167,5 +176,62 @@ class DukaanAiApplicationTests {
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.accessToken").value("opaque-token"))
                 .andExpect(jsonPath("$.businessId").value(businessId.toString()));
+    }
+
+    @Test
+    void phoneLoginReturnsBearerSession() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID businessId = UUID.randomUUID();
+        when(sessionService.loginByPhone("+919876543210", "correct horse battery staple", businessId))
+                .thenReturn(new SessionService.LoginResult(
+                        "opaque-token",
+                        Instant.parse("2026-01-01T22:00:00Z"),
+                        userId,
+                        businessId,
+                        "owner"));
+
+        mockMvc.perform(post("/api/v1/auth/phone/login")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                  "phone": "+919876543210",
+                                  "password": "correct horse battery staple",
+                                  "businessId": "%s"
+                                }
+                                """.formatted(businessId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.businessId").value(businessId.toString()));
+    }
+
+    @Test
+    void otpRequestReportsUnconfiguredSmsDelivery() throws Exception {
+        org.mockito.Mockito.doThrow(new OtpDeliveryUnavailableException())
+                .when(phoneOtpService).requestCode("+919876543210", null);
+
+        mockMvc.perform(post("/api/v1/auth/otp/request")
+                        .contentType("application/json")
+                        .content("""
+                                {"phone": "+919876543210"}
+                                """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.title").value("Phone verification unavailable"));
+    }
+
+    @Test
+    void registrationRequiresPhoneNumber() throws Exception {
+        mockMvc.perform(post("/api/v1/businesses/register")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                  "legalName": "DukaanAI Stores",
+                                  "businessType": "retail",
+                                  "ownerFullName": "Store Owner",
+                                  "ownerEmail": "owner@example.com",
+                                  "ownerPassword": "correct horse battery staple"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.phone").exists());
     }
 }

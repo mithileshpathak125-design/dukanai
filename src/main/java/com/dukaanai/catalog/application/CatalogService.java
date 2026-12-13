@@ -191,7 +191,7 @@ public class CatalogService {
                         FROM parties
                         WHERE business_id = :businessId
                           AND archived_at IS NULL
-                          AND (:type IS NULL OR party_type = :type OR party_type = 'both')
+                          AND (CAST(:type AS VARCHAR) IS NULL OR party_type = :type OR party_type = 'both')
                           AND (:search = '' OR name ILIKE :pattern OR email ILIKE :pattern OR phone ILIKE :pattern)
                         ORDER BY name
                         LIMIT 200

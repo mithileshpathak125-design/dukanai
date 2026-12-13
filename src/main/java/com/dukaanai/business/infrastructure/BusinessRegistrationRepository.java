@@ -1,6 +1,7 @@
 package com.dukaanai.business.infrastructure;
 
 import com.dukaanai.business.application.BusinessEmailAlreadyRegisteredException;
+import com.dukaanai.business.application.PhoneAlreadyRegisteredException;
 import com.dukaanai.business.domain.BusinessRegistration;
 import com.dukaanai.business.domain.RegisteredBusiness;
 import java.time.OffsetDateTime;
@@ -77,23 +78,39 @@ public class BusinessRegistrationRepository {
     }
 
     private UUID insertOwner(BusinessRegistration registration) {
-        return jdbcClient.sql("""
+        var inserted = jdbcClient.sql("""
                         INSERT INTO app_users (
-                            email, email_normalized, phone, password_hash, full_name
+                            email, email_normalized, phone, phone_normalized, password_hash, full_name
                         ) VALUES (
-                            :email, :emailNormalized, :phone, :passwordHash, :fullName
+                            :email, :emailNormalized, :phone, :phoneNormalized, :passwordHash, :fullName
                         )
-                        ON CONFLICT (email_normalized) DO NOTHING
+                        ON CONFLICT DO NOTHING
                         RETURNING id
                         """)
                 .param("email", registration.ownerEmail())
                 .param("emailNormalized", registration.ownerEmail())
                 .param("phone", registration.phone())
+                .param("phoneNormalized", registration.phone())
                 .param("passwordHash", registration.passwordHash())
                 .param("fullName", registration.ownerFullName())
                 .query(UUID.class)
-                .optional()
-                .orElseThrow(BusinessEmailAlreadyRegisteredException::new);
+                .optional();
+        if (inserted.isPresent()) {
+            return inserted.get();
+        }
+
+        boolean emailExists = jdbcClient.sql("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM app_users WHERE email_normalized = :email
+                        )
+                        """)
+                .param("email", registration.ownerEmail())
+                .query(Boolean.class)
+                .single();
+        if (emailExists) {
+            throw new BusinessEmailAlreadyRegisteredException();
+        }
+        throw new PhoneAlreadyRegisteredException();
     }
 
     private void insertOwnerMembership(UUID businessId, UUID ownerUserId) {

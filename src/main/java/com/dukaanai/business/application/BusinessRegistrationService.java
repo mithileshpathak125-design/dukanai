@@ -6,6 +6,7 @@ import com.dukaanai.business.api.dto.BusinessRegistrationResponse;
 import com.dukaanai.business.domain.BusinessRegistration;
 import com.dukaanai.business.domain.RegisteredBusiness;
 import com.dukaanai.business.infrastructure.BusinessRegistrationRepository;
+import com.dukaanai.common.PhoneNumberNormalizer;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.util.Locale;
@@ -32,6 +33,7 @@ public class BusinessRegistrationService {
     public BusinessRegistrationResponse register(BusinessRegistrationRequest request) {
         String timeZone = normalizeTimeZone(request.timeZone());
         String ownerEmail = request.ownerEmail().trim().toLowerCase(Locale.ROOT);
+        String phone = PhoneNumberNormalizer.normalize(request.phone(), request.countryCode());
         String gstin = normalizeOptional(request.gstin());
         String businessEmail = normalizeOptional(request.businessEmail());
 
@@ -40,7 +42,7 @@ public class BusinessRegistrationService {
                 normalizeOptional(request.tradeName()),
                 normalizeRequired(request.businessType()),
                 businessEmail == null ? ownerEmail : businessEmail.toLowerCase(Locale.ROOT),
-                normalizeOptional(request.phone()),
+                phone,
                 normalizeOptional(request.addressLine1()),
                 normalizeOptional(request.addressLine2()),
                 normalizeOptional(request.city()),

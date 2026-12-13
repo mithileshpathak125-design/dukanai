@@ -21,7 +21,8 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "pm.collectionVariables.set('today', new Date().toISOString().slice(0, 10));"
+          "pm.collectionVariables.set('today', new Date().toISOString().slice(0, 10));",
+          "pm.collectionVariables.set('ownerPhone', '+91' + Math.floor(6000000000 + Math.random() * 4000000000));"
         ]
       }
     }
@@ -48,6 +49,11 @@
       "type": "string"
     },
     {
+      "key": "ownerPhone",
+      "value": "",
+      "type": "string"
+    },
+    {
       "key": "ownerPassword",
       "value": "Password",
       "type": "string"
@@ -69,7 +75,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"legalName\": \"DukaanAI Postman Demo\",\n  \"tradeName\": \"DukaanAI Demo\",\n  \"businessType\": \"retail\",\n  \"countryCode\": \"IN\",\n  \"currencyCode\": \"INR\",\n  \"gstRegistrationStatus\": \"NOT_REGISTERED\",\n  \"ownerFullName\": \"Postman Demo Owner\",\n  \"ownerEmail\": \"dukanai-demo-{{$guid}}@example.test\",\n  \"ownerPassword\": \"{{ownerPassword}}\"\n}"
+          "raw": "{\n  \"legalName\": \"DukaanAI Postman Demo\",\n  \"tradeName\": \"DukaanAI Demo\",\n  \"businessType\": \"retail\",\n  \"phone\": \"{{ownerPhone}}\",\n  \"countryCode\": \"IN\",\n  \"currencyCode\": \"INR\",\n  \"gstRegistrationStatus\": \"NOT_REGISTERED\",\n  \"ownerFullName\": \"Postman Demo Owner\",\n  \"ownerEmail\": \"dukanai-demo-{{$guid}}@example.test\",\n  \"ownerPassword\": \"{{ownerPassword}}\"\n}"
         },
         "url": {
           "raw": "{{baseUrl}}/api/v1/businesses/register",

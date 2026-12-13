@@ -16,7 +16,7 @@ cp .env.example .env
 # Edit .env with your local PostgreSQL connection details.
 export JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-25.jdk/Contents/Home
 export PATH="$JAVA_HOME/bin:$PATH"
-./mvnw spring-boot:run
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
 Flyway applies the numbered migrations on startup. Do not edit or rerun migrations that have already been applied; add a new migration for later schema changes.
@@ -27,7 +27,11 @@ The app listens on `http://localhost:8080`. Verify it at `http://localhost:8080/
 
 Import [`postman/DukaanAI Phase 1.postman_collection.json`](postman/DukaanAI%20Phase%201.postman_collection.json) into Postman and run the requests in order. The collection registers a new sample business, logs in, saves the bearer token and resource IDs, then exercises products, customers/suppliers, purchases, sales, PDF invoices, inventory, payments, and reports. The `PDF downloads and printing` folder has authenticated PDF exports for the data lists and reports. The registration request uses a generated test email; the password is a sample only and should not be reused.
 
-Protected endpoints require `Authorization: Bearer <accessToken>`. Login with an email and password returns a 12-hour opaque bearer token. A business ID is optional for login when the user has membership in exactly one business.
+Protected endpoints require `Authorization: Bearer <accessToken>`. Registration requires a unique owner phone number and email. Email/password login returns a 12-hour opaque bearer token. Phone/password login is allowed after the phone has been verified by OTP. A business ID is optional for login when the user has membership in exactly one business.
+
+Phone OTP routes are provider-neutral. In the local Spring profile, use `123456` to verify a requested OTP; no SMS is sent. The fixed code is disabled outside that profile. Other profiles return `503` until an `SmsOtpSender` provider bean is configured. Add provider credentials through deployment configuration, never source control. Challenges expire after five minutes, are limited to one request per phone per minute, and allow at most five attempts.
+
+Manual user seeds should include an active business membership. Migration V5 normalizes valid raw phone values on existing users and on subsequent inserts or phone updates, while leaving duplicate phone numbers unavailable for phone login.
 
 ## API reference
 
@@ -37,7 +41,7 @@ All JSON APIs use the `/api/v1` prefix unless noted.
 |---|---|
 | Health | `GET /actuator/health` |
 | Business | `POST /businesses/register` |
-| Authentication | `POST /auth/login`, `POST /auth/logout` |
+| Authentication | `POST /auth/login` (email/password); `POST /auth/phone/login` (verified phone/password); `POST /auth/otp/request`, `POST /auth/otp/verify` (phone OTP); `POST /auth/logout` |
 | Units/categories | `GET, POST /units`; `GET /units/pdf`; `GET, POST /categories`; `GET /categories/pdf` |
 | Products | `GET, POST /products`; `GET /products/pdf`; `PUT, DELETE /products/{productId}` |
 | Customers/suppliers | `GET, POST /parties`; `GET /parties/pdf`; `PUT, DELETE /parties/{partyId}` |

@@ -1,5 +1,6 @@
 package com.dukaanai.security;
 
+import com.dukaanai.common.PhoneNumberNormalizer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -42,7 +43,7 @@ public class SessionService {
                           AND u.status = 'active'
                           AND m.revoked_at IS NULL
                           AND b.archived_at IS NULL
-                          AND (:businessId IS NULL OR m.business_id = :businessId)
+                          AND (CAST(:businessId AS UUID) IS NULL OR m.business_id = :businessId)
                         ORDER BY m.created_at
                         LIMIT 1
                         """)
@@ -55,16 +56,76 @@ public class SessionService {
                         resultSet.getString("role")))
                 .optional();
 
+        return authenticate(candidate, password);
+    }
+
+    @Transactional
+    public LoginResult loginByPhone(String phone, String password, UUID businessId) {
+        String normalizedPhone = PhoneNumberNormalizer.normalizeLogin(phone);
+        Optional<LoginCandidate> candidate = jdbcClient.sql("""
+                        SELECT u.id AS user_id, u.password_hash, m.business_id, m.role
+                        FROM app_users u
+                        JOIN business_memberships m ON m.user_id = u.id
+                        JOIN businesses b ON b.id = m.business_id
+                        WHERE u.phone_normalized = :phone
+                          AND u.phone_verified_at IS NOT NULL
+                          AND u.status = 'active'
+                          AND m.revoked_at IS NULL
+                          AND b.archived_at IS NULL
+                          AND (CAST(:businessId AS UUID) IS NULL OR m.business_id = :businessId)
+                        ORDER BY m.created_at
+                        LIMIT 1
+                        """)
+                .param("phone", normalizedPhone)
+                .param("businessId", businessId)
+                .query((resultSet, rowNumber) -> new LoginCandidate(
+                        resultSet.getObject("user_id", UUID.class),
+                        resultSet.getString("password_hash"),
+                        resultSet.getObject("business_id", UUID.class),
+                        resultSet.getString("role")))
+                .optional();
+
+        return authenticate(candidate, password);
+    }
+
+    @Transactional
+    public LoginResult createSessionFor(UUID userId, UUID businessId) {
+        LoginCandidate candidate = jdbcClient.sql("""
+                        SELECT u.id AS user_id, u.password_hash, m.business_id, m.role
+                        FROM app_users u
+                        JOIN business_memberships m ON m.user_id = u.id
+                        JOIN businesses b ON b.id = m.business_id
+                        WHERE u.id = :userId
+                          AND m.business_id = :businessId
+                          AND u.status = 'active'
+                          AND m.revoked_at IS NULL
+                          AND b.archived_at IS NULL
+                        """)
+                .param("userId", userId)
+                .param("businessId", businessId)
+                .query((resultSet, rowNumber) -> new LoginCandidate(
+                        resultSet.getObject("user_id", UUID.class),
+                        resultSet.getString("password_hash"),
+                        resultSet.getObject("business_id", UUID.class),
+                        resultSet.getString("role")))
+                .optional()
+                .orElseThrow(InvalidCredentialsException::new);
+        return createSession(candidate);
+    }
+
+    private LoginResult authenticate(Optional<LoginCandidate> candidate, String password) {
         if (candidate.isEmpty() || !passwordEncoder.matches(password, candidate.get().passwordHash())) {
             throw new InvalidCredentialsException();
         }
+        return createSession(candidate.get());
+    }
 
+    private LoginResult createSession(LoginCandidate user) {
         byte[] rawToken = new byte[32];
         SECURE_RANDOM.nextBytes(rawToken);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(rawToken);
         String tokenHash = sha256(token);
         Instant expiresAt = Instant.now().plus(SESSION_DURATION);
-        LoginCandidate user = candidate.get();
 
         jdbcClient.sql("""
                         INSERT INTO auth_sessions (user_id, business_id, token_hash, expires_at)

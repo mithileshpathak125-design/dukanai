@@ -13,7 +13,7 @@ public record BusinessRegistrationRequest(
         @Size(max = 200) String tradeName,
         @NotBlank @Size(max = 80) String businessType,
         @Email @Size(max = 320) String businessEmail,
-        @Size(max = 32) String phone,
+        @NotBlank @Size(max = 32) String phone,
         @Size(max = 200) String addressLine1,
         @Size(max = 200) String addressLine2,
         @Size(max = 100) String city,

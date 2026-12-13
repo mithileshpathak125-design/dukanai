@@ -23,6 +23,9 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(
                                 "/api/v1/auth/login",
+                                "/api/v1/auth/phone/login",
+                                "/api/v1/auth/otp/request",
+                                "/api/v1/auth/otp/verify",
                                 "/api/v1/businesses/register",
                                 "/api/v1",
                                 "/actuator/health",

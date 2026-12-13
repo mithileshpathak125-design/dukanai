@@ -1,0 +1,4 @@
+dukaanai:
+  auth:
+    otp:
+      fixed-code: "123456"
