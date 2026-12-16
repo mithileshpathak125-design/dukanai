@@ -33,6 +33,10 @@ Phone OTP routes are provider-neutral. In the local Spring profile, use `123456`
 
 Manual user seeds should include an active business membership. Migration V5 normalizes valid raw phone values on existing users and on subsequent inserts or phone updates, while leaving duplicate phone numbers unavailable for phone login.
 
+## Seed demo master data
+
+After registering a business, replace `REPLACE_WITH_BUSINESS_UUID` in [`src/main/resources/db/seed/seed_demo_master_data.sql`](src/main/resources/db/seed/seed_demo_master_data.sql) with its active business ID and run the script manually. It inserts five demo rows for branches, categories, units, warehouses, parties, accounts, and products. The script is scoped to one business and can be rerun safely.
+
 ## API reference
 
 All JSON APIs use the `/api/v1` prefix unless noted.
@@ -49,9 +53,16 @@ All JSON APIs use the `/api/v1` prefix unless noted.
 | Purchases | `POST, GET /purchases/invoices`; `GET /purchases/invoices/pdf`; `GET /purchases/invoices/{invoiceId}`; `GET /purchases/invoices/{invoiceId}/pdf`; `POST /purchases/invoices/{invoiceId}/post` |
 | Inventory | `GET /inventory/warehouses`; `GET /inventory/warehouses/pdf`; `GET /inventory/stock`; `GET /inventory/stock/pdf`; `GET /inventory/products/{productId}/movements[/pdf]`; `POST /inventory/adjustments` |
 | Payments | `POST /payments/receipts`; `POST /payments/outgoing`; `GET /payments`; `GET /payments/pdf`; `GET /payments/{paymentId}`; `GET /payments/{paymentId}/pdf` |
+| Expenses | `POST, GET /expenses`; `GET /expenses/pdf` |
+| Accounting | `GET /accounting/trial-balance`; `GET /accounting/trial-balance/pdf` |
+| Audit | `GET /audit`; `GET /audit/pdf` |
 | Reports | `GET /reports/dashboard[/pdf]`; `/reports/sales[/pdf]`; `/reports/purchases[/pdf]`; `/reports/receivables[/pdf]`; `/reports/payables[/pdf]`; `/reports/stock[/pdf]` |
 
 Payment creation requires an `Idempotency-Key` header. Allocations can be empty for an advance, or can allocate some/all of the payment to posted invoices. Posting invoices updates stock and journal entries; payments update invoice balances and create corresponding journal entries. Inventory adjustments are quantity-only and cannot reduce stock below zero.
+
+Expenses require an `Idempotency-Key` header and post to the business's Other expenses and cash/bank accounts. They do not calculate GST or input tax credit. The trial balance includes posted journal entries; party opening balances are not yet journalized. Verify accounting treatment with a qualified advisor before relying on these totals for statutory reporting.
+
+Route write access is restricted by membership role: cashiers can create sales and receipts; inventory members can maintain catalog and stock; accountants can create purchases, outgoing payments, and expenses; managers and owners/admins can perform these workflows. Accounting and expense reads are limited to owner/admin/manager/accountant/auditor, and audit history to owner/admin/auditor. Role assignment and staff invitation workflows are not exposed in the UI yet.
 
 For date-filtered reports and payment lists, use ISO dates such as `?fromDate=2026-01-01&toDate=2026-01-31`. Reports default to the current calendar month when dates are omitted.
 

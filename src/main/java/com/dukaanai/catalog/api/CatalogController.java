@@ -136,10 +136,11 @@ public class CatalogController {
     }
 
     @DeleteMapping("/products/{productId}")
-    public void archiveProduct(
+    public ResponseEntity<Void> archiveProduct(
             @AuthenticationPrincipal AuthenticatedBusinessUser user,
             @PathVariable UUID productId) {
         catalogService.archiveProduct(user.businessId(), productId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/parties")

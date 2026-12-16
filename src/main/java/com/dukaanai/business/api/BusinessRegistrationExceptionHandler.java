@@ -7,6 +7,8 @@ import com.dukaanai.catalog.application.CatalogResourceNotFoundException;
 import com.dukaanai.catalog.application.InvalidCatalogRequestException;
 import com.dukaanai.common.pdf.PdfDocumentGenerationException;
 import com.dukaanai.common.InvalidPhoneNumberException;
+import com.dukaanai.accounting.application.InvalidAccountingQueryException;
+import com.dukaanai.expenses.application.ExpenseNotFoundException;
 import com.dukaanai.inventory.application.InventoryResourceNotFoundException;
 import com.dukaanai.inventory.application.InvalidInventoryRequestException;
 import com.dukaanai.payments.application.IdempotencyConflictException;
@@ -102,7 +104,11 @@ public class BusinessRegistrationExceptionHandler {
         return ResponseEntity.badRequest().body(problem(400, exception.getMessage(), "Invalid invoice"));
     }
 
-    @ExceptionHandler({InventoryResourceNotFoundException.class, PaymentResourceNotFoundException.class})
+    @ExceptionHandler({
+        InventoryResourceNotFoundException.class,
+        PaymentResourceNotFoundException.class,
+        ExpenseNotFoundException.class
+    })
     public ResponseEntity<ProblemDetail> handleResourceNotFound(RuntimeException exception) {
         return ResponseEntity.status(404).body(problem(404, exception.getMessage(), "Resource not found"));
     }
@@ -110,7 +116,8 @@ public class BusinessRegistrationExceptionHandler {
     @ExceptionHandler({
         InvalidInventoryRequestException.class,
         InvalidPaymentRequestException.class,
-        InvalidReportRequestException.class
+        InvalidReportRequestException.class,
+        InvalidAccountingQueryException.class
     })
     public ResponseEntity<ProblemDetail> handleInvalidDomainRequest(RuntimeException exception) {
         return ResponseEntity.badRequest().body(problem(400, exception.getMessage(), "Invalid request"));

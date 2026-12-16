@@ -158,6 +158,27 @@ public class InventoryService {
                 .param("createdBy", user.userId())
                 .query(UUID.class)
                 .single();
+        jdbcClient.sql("""
+                        INSERT INTO audit_logs (
+                            business_id, actor_user_id, action, entity_type, entity_id, result, details
+                        ) VALUES (
+                            :businessId, :userId, 'inventory.adjusted', 'stock_adjustment', :adjustmentId,
+                            'success', jsonb_build_object(
+                                'productId', :productId,
+                                'warehouseId', :warehouseId,
+                                'quantityDelta', :delta,
+                                'reason', :reason
+                            )
+                        )
+                        """)
+                .param("businessId", user.businessId())
+                .param("userId", user.userId())
+                .param("adjustmentId", adjustmentId)
+                .param("productId", productId)
+                .param("warehouseId", warehouseId)
+                .param("delta", request.quantityDelta())
+                .param("reason", request.reason().trim())
+                .update();
         return new StockMovement(
                 movementId,
                 warehouseId,

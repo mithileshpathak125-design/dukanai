@@ -172,7 +172,8 @@ public class BusinessRegistrationRepository {
                             (:businessId, 'CUSTOMER_ADVANCES', 'Customer advances', 'liability', TRUE),
                             (:businessId, 'OUTPUT_TAX', 'Output tax', 'liability', TRUE),
                             (:businessId, 'SALES', 'Sales', 'income', TRUE),
-                            (:businessId, 'PURCHASES', 'Purchases', 'expense', TRUE)
+                            (:businessId, 'PURCHASES', 'Purchases', 'expense', TRUE),
+                            (:businessId, 'OTHER_EXPENSES', 'Other expenses', 'expense', TRUE)
                         """)
                 .param("businessId", businessId)
                 .update();
