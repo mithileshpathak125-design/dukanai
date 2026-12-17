@@ -160,6 +160,7 @@ class DukaanAiApplicationTests {
                         "opaque-token",
                         Instant.parse("2026-01-01T22:00:00Z"),
                         userId,
+                        "Store Owner",
                         businessId,
                         "owner"));
 
@@ -175,6 +176,7 @@ class DukaanAiApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.accessToken").value("opaque-token"))
+                .andExpect(jsonPath("$.fullName").value("Store Owner"))
                 .andExpect(jsonPath("$.businessId").value(businessId.toString()));
     }
 
@@ -187,6 +189,7 @@ class DukaanAiApplicationTests {
                         "opaque-token",
                         Instant.parse("2026-01-01T22:00:00Z"),
                         userId,
+                        "Store Owner",
                         businessId,
                         "owner"));
 
@@ -201,6 +204,7 @@ class DukaanAiApplicationTests {
                                 """.formatted(businessId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.fullName").value("Store Owner"))
                 .andExpect(jsonPath("$.businessId").value(businessId.toString()));
     }
 

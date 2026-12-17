@@ -4,6 +4,8 @@ import com.dukaanai.reports.application.ReportsService;
 import com.dukaanai.security.AuthenticatedBusinessUser;
 import com.dukaanai.common.pdf.PdfDownloadResponse;
 import com.dukaanai.common.pdf.PdfTableDocument;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
@@ -46,14 +48,14 @@ public class ReportsController {
                 List.of("Metric", "Value"),
                 List.of(
                         pdfTableDocument.row("Period", report.fromDate() + " to " + report.toDate()),
-                        pdfTableDocument.row("Sales total", report.sales().grandTotal()),
-                        pdfTableDocument.row("Sales collected", report.sales().amountPaid()),
-                        pdfTableDocument.row("Sales outstanding", report.sales().outstanding()),
-                        pdfTableDocument.row("Purchase total", report.purchases().grandTotal()),
-                        pdfTableDocument.row("Purchases paid", report.purchases().amountPaid()),
-                        pdfTableDocument.row("Purchases outstanding", report.purchases().outstanding()),
-                        pdfTableDocument.row("Receivables", report.receivables()),
-                        pdfTableDocument.row("Payables", report.payables()),
+                        pdfTableDocument.row("Sales total", twoDecimalPlaces(report.sales().grandTotal())),
+                        pdfTableDocument.row("Sales collected", twoDecimalPlaces(report.sales().amountPaid())),
+                        pdfTableDocument.row("Sales outstanding", twoDecimalPlaces(report.sales().outstanding())),
+                        pdfTableDocument.row("Purchase total", twoDecimalPlaces(report.purchases().grandTotal())),
+                        pdfTableDocument.row("Purchases paid", twoDecimalPlaces(report.purchases().amountPaid())),
+                        pdfTableDocument.row("Purchases outstanding", twoDecimalPlaces(report.purchases().outstanding())),
+                        pdfTableDocument.row("Receivables", twoDecimalPlaces(report.receivables())),
+                        pdfTableDocument.row("Payables", twoDecimalPlaces(report.payables())),
                         pdfTableDocument.row("Stock lines in stock", report.stockLinesInStock())));
         return PdfDownloadResponse.of(pdf, "dashboard-report.pdf", inline);
     }
@@ -149,7 +151,8 @@ public class ReportsController {
                 "Stock report",
                 List.of("Product", "SKU", "Warehouse", "Quantity"),
                 balances.stream().map(balance -> pdfTableDocument.row(
-                        balance.productName(), balance.sku(), balance.warehouseName(), balance.quantity())).toList());
+                        balance.productName(), balance.sku(), balance.warehouseName(),
+                        twoDecimalPlaces(balance.quantity()))).toList());
         return PdfDownloadResponse.of(pdf, "stock-report.pdf", inline);
     }
 
@@ -159,10 +162,14 @@ public class ReportsController {
                 List.of("Metric", "Value"),
                 List.of(
                         pdfTableDocument.row("Invoice count", totals.invoiceCount()),
-                        pdfTableDocument.row("Subtotal", totals.subtotal()),
-                        pdfTableDocument.row("Tax", totals.taxTotal()),
-                        pdfTableDocument.row("Grand total", totals.grandTotal()),
-                        pdfTableDocument.row("Paid", totals.amountPaid()),
-                        pdfTableDocument.row("Outstanding", totals.outstanding())));
+                        pdfTableDocument.row("Subtotal", twoDecimalPlaces(totals.subtotal())),
+                        pdfTableDocument.row("Tax", twoDecimalPlaces(totals.taxTotal())),
+                        pdfTableDocument.row("Grand total", twoDecimalPlaces(totals.grandTotal())),
+                        pdfTableDocument.row("Paid", twoDecimalPlaces(totals.amountPaid())),
+                        pdfTableDocument.row("Outstanding", twoDecimalPlaces(totals.outstanding()))));
+    }
+
+    private String twoDecimalPlaces(BigDecimal value) {
+        return value.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 }

@@ -29,7 +29,7 @@ Import [`postman/DukaanAI Phase 1.postman_collection.json`](postman/DukaanAI%20P
 
 Protected endpoints require `Authorization: Bearer <accessToken>`. Registration requires a unique owner phone number and email. Email/password login returns a 12-hour opaque bearer token. Phone/password login is allowed after the phone has been verified by OTP. A business ID is optional for login when the user has membership in exactly one business.
 
-Phone OTP routes are provider-neutral. In the local Spring profile, use `123456` to verify a requested OTP; no SMS is sent. The fixed code is disabled outside that profile. Other profiles return `503` until an `SmsOtpSender` provider bean is configured. Add provider credentials through deployment configuration, never source control. Challenges expire after five minutes, are limited to one request per phone per minute, and allow at most five attempts.
+Phone OTP routes are provider-neutral. In the local Spring profile, use `123456` to verify a requested OTP or reset a password; no SMS is sent. The fixed code is disabled outside that profile. Other profiles return `503` until an `SmsOtpSender` provider bean is configured. Add provider credentials through deployment configuration, never source control. Challenges expire after five minutes, are limited to one request per phone per minute, and allow at most five attempts. Password reset uses the account's registered phone number and invalidates the user's existing sessions.
 
 Manual user seeds should include an active business membership. Migration V5 normalizes valid raw phone values on existing users and on subsequent inserts or phone updates, while leaving duplicate phone numbers unavailable for phone login.
 
@@ -45,7 +45,7 @@ All JSON APIs use the `/api/v1` prefix unless noted.
 |---|---|
 | Health | `GET /actuator/health` |
 | Business | `POST /businesses/register` |
-| Authentication | `POST /auth/login` (email/password); `POST /auth/phone/login` (verified phone/password); `POST /auth/otp/request`, `POST /auth/otp/verify` (phone OTP); `POST /auth/logout` |
+| Authentication | `POST /auth/login` (email/password); `POST /auth/phone/login` (verified phone/password); `POST /auth/otp/request`, `POST /auth/otp/verify` (phone OTP); `POST /auth/password/reset/request`, `POST /auth/password/reset` (phone-verified password reset); `POST /auth/logout` |
 | Units/categories | `GET, POST /units`; `GET /units/pdf`; `GET, POST /categories`; `GET /categories/pdf` |
 | Products | `GET, POST /products`; `GET /products/pdf`; `PUT, DELETE /products/{productId}` |
 | Customers/suppliers | `GET, POST /parties`; `GET /parties/pdf`; `PUT, DELETE /parties/{partyId}` |

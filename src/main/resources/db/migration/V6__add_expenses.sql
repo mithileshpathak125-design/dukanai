@@ -1,4 +1,4 @@
-CREATE TABLE expenses (
+CREATE TABLE IF NOT EXISTS expenses (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     business_id UUID NOT NULL REFERENCES businesses(id),
     branch_id UUID NOT NULL,
@@ -20,7 +20,7 @@ CREATE TABLE expenses (
         FOREIGN KEY (branch_id, business_id) REFERENCES branches(id, business_id)
 );
 
-CREATE INDEX expenses_business_date_idx ON expenses (business_id, expense_date DESC);
+CREATE INDEX IF NOT EXISTS expenses_business_date_idx ON expenses (business_id, expense_date DESC);
 
 INSERT INTO accounts (business_id, code, name, account_type, is_system)
 SELECT b.id, 'OTHER_EXPENSES', 'Other expenses', 'expense', TRUE

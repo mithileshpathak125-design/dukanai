@@ -11,6 +11,7 @@ import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,15 +23,30 @@ public class PhoneOtpService {
     private final JdbcClient jdbcClient;
     private final SmsOtpSender smsOtpSender;
     private final SessionService sessionService;
+    private final PasswordEncoder passwordEncoder;
 
-    public PhoneOtpService(JdbcClient jdbcClient, SmsOtpSender smsOtpSender, SessionService sessionService) {
+    public PhoneOtpService(
+            JdbcClient jdbcClient,
+            SmsOtpSender smsOtpSender,
+            SessionService sessionService,
+            PasswordEncoder passwordEncoder) {
         this.jdbcClient = jdbcClient;
         this.smsOtpSender = smsOtpSender;
         this.sessionService = sessionService;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional
     public void requestCode(String phone, UUID businessId) {
+        requestCode(phone, businessId, "LOGIN");
+    }
+
+    @Transactional
+    public void requestPasswordResetCode(String phone, UUID businessId) {
+        requestCode(phone, businessId, "PASSWORD_RESET");
+    }
+
+    private void requestCode(String phone, UUID businessId, String challengeType) {
         if (!smsOtpSender.isConfigured()) {
             throw new OtpDeliveryUnavailableException();
         }
@@ -84,9 +100,9 @@ public class PhoneOtpService {
             OtpRecipient otpRecipient = recipient.get();
             jdbcClient.sql("""
                             INSERT INTO auth_otp_challenges (
-                                id, phone_normalized, user_id, business_id, code_hash, expires_at
+                                id, phone_normalized, user_id, business_id, code_hash, expires_at, challenge_type
                             ) VALUES (
-                                :id, :phone, :userId, :businessId, :codeHash, :expiresAt
+                                :id, :phone, :userId, :businessId, :codeHash, :expiresAt, :challengeType
                             )
                             """)
                     .param("id", challengeId)
@@ -95,19 +111,21 @@ public class PhoneOtpService {
                     .param("businessId", otpRecipient.businessId())
                     .param("codeHash", hash(challengeId, code))
                     .param("expiresAt", expiresAt)
+                    .param("challengeType", challengeType)
                     .update();
         } else {
             jdbcClient.sql("""
                             INSERT INTO auth_otp_challenges (
-                                id, phone_normalized, code_hash, expires_at
+                                id, phone_normalized, code_hash, expires_at, challenge_type
                             ) VALUES (
-                                :id, :phone, :codeHash, :expiresAt
+                                :id, :phone, :codeHash, :expiresAt, :challengeType
                             )
                             """)
                     .param("id", challengeId)
                     .param("phone", normalizedPhone)
                     .param("codeHash", hash(challengeId, code))
                     .param("expiresAt", expiresAt)
+                    .param("challengeType", challengeType)
                     .update();
         }
 
@@ -121,6 +139,7 @@ public class PhoneOtpService {
                         SELECT id, user_id, business_id, code_hash, attempts
                         FROM auth_otp_challenges
                         WHERE phone_normalized = :phone
+                          AND challenge_type = 'LOGIN'
                           AND consumed_at IS NULL
                           AND expires_at > now()
                           AND (CAST(:businessId AS UUID) IS NULL OR business_id = :businessId)
@@ -173,6 +192,78 @@ public class PhoneOtpService {
                 .param("userId", activeChallenge.userId())
                 .update();
         return sessionService.createSessionFor(activeChallenge.userId(), activeChallenge.businessId());
+    }
+
+    @Transactional(noRollbackFor = InvalidOtpException.class)
+    public void resetPassword(String phone, String code, String newPassword, UUID businessId) {
+        String normalizedPhone = PhoneNumberNormalizer.normalizeLogin(phone);
+        Optional<OtpChallenge> challenge = jdbcClient.sql("""
+                        SELECT id, user_id, business_id, code_hash, attempts
+                        FROM auth_otp_challenges
+                        WHERE phone_normalized = :phone
+                          AND challenge_type = 'PASSWORD_RESET'
+                          AND consumed_at IS NULL
+                          AND expires_at > now()
+                          AND (CAST(:businessId AS UUID) IS NULL OR business_id = :businessId)
+                        ORDER BY created_at DESC
+                        LIMIT 1
+                        FOR UPDATE
+                        """)
+                .param("phone", normalizedPhone)
+                .param("businessId", businessId)
+                .query((resultSet, rowNumber) -> new OtpChallenge(
+                        resultSet.getObject("id", UUID.class),
+                        resultSet.getObject("user_id", UUID.class),
+                        resultSet.getObject("business_id", UUID.class),
+                        resultSet.getString("code_hash"),
+                        resultSet.getInt("attempts")))
+                .optional();
+
+        if (challenge.isEmpty()
+                || challenge.get().userId() == null
+                || challenge.get().attempts() >= 5) {
+            throw new InvalidOtpException();
+        }
+
+        OtpChallenge activeChallenge = challenge.get();
+        if (!MessageDigest.isEqual(
+                activeChallenge.codeHash().getBytes(StandardCharsets.US_ASCII),
+                hash(activeChallenge.id(), code).getBytes(StandardCharsets.US_ASCII))) {
+            jdbcClient.sql("""
+                            UPDATE auth_otp_challenges
+                            SET attempts = attempts + 1
+                            WHERE id = :id
+                            """)
+                    .param("id", activeChallenge.id())
+                    .update();
+            throw new InvalidOtpException();
+        }
+
+        jdbcClient.sql("""
+                        UPDATE auth_otp_challenges
+                        SET consumed_at = now()
+                        WHERE user_id = :userId
+                          AND challenge_type = 'PASSWORD_RESET'
+                          AND consumed_at IS NULL
+                        """)
+                .param("userId", activeChallenge.userId())
+                .update();
+        jdbcClient.sql("""
+                        UPDATE app_users
+                        SET password_hash = :passwordHash,
+                            phone_verified_at = COALESCE(phone_verified_at, now())
+                        WHERE id = :userId AND status = 'active'
+                        """)
+                .param("passwordHash", passwordEncoder.encode(newPassword))
+                .param("userId", activeChallenge.userId())
+                .update();
+        jdbcClient.sql("""
+                        UPDATE auth_sessions
+                        SET revoked_at = now()
+                        WHERE user_id = :userId AND revoked_at IS NULL
+                        """)
+                .param("userId", activeChallenge.userId())
+                .update();
     }
 
     private String hash(UUID challengeId, String code) {

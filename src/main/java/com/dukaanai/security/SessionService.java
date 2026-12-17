@@ -35,7 +35,7 @@ public class SessionService {
     @Transactional
     public LoginResult login(String email, String password, UUID businessId) {
         Optional<LoginCandidate> candidate = jdbcClient.sql("""
-                        SELECT u.id AS user_id, u.password_hash, m.business_id, m.role
+                        SELECT u.id AS user_id, u.full_name, u.password_hash, m.business_id, m.role
                         FROM app_users u
                         JOIN business_memberships m ON m.user_id = u.id
                         JOIN businesses b ON b.id = m.business_id
@@ -51,6 +51,7 @@ public class SessionService {
                 .param("businessId", businessId)
                 .query((resultSet, rowNumber) -> new LoginCandidate(
                         resultSet.getObject("user_id", UUID.class),
+                        resultSet.getString("full_name"),
                         resultSet.getString("password_hash"),
                         resultSet.getObject("business_id", UUID.class),
                         resultSet.getString("role")))
@@ -63,7 +64,7 @@ public class SessionService {
     public LoginResult loginByPhone(String phone, String password, UUID businessId) {
         String normalizedPhone = PhoneNumberNormalizer.normalizeLogin(phone);
         Optional<LoginCandidate> candidate = jdbcClient.sql("""
-                        SELECT u.id AS user_id, u.password_hash, m.business_id, m.role
+                        SELECT u.id AS user_id, u.full_name, u.password_hash, m.business_id, m.role
                         FROM app_users u
                         JOIN business_memberships m ON m.user_id = u.id
                         JOIN businesses b ON b.id = m.business_id
@@ -80,6 +81,7 @@ public class SessionService {
                 .param("businessId", businessId)
                 .query((resultSet, rowNumber) -> new LoginCandidate(
                         resultSet.getObject("user_id", UUID.class),
+                        resultSet.getString("full_name"),
                         resultSet.getString("password_hash"),
                         resultSet.getObject("business_id", UUID.class),
                         resultSet.getString("role")))
@@ -91,7 +93,7 @@ public class SessionService {
     @Transactional
     public LoginResult createSessionFor(UUID userId, UUID businessId) {
         LoginCandidate candidate = jdbcClient.sql("""
-                        SELECT u.id AS user_id, u.password_hash, m.business_id, m.role
+                        SELECT u.id AS user_id, u.full_name, u.password_hash, m.business_id, m.role
                         FROM app_users u
                         JOIN business_memberships m ON m.user_id = u.id
                         JOIN businesses b ON b.id = m.business_id
@@ -105,6 +107,7 @@ public class SessionService {
                 .param("businessId", businessId)
                 .query((resultSet, rowNumber) -> new LoginCandidate(
                         resultSet.getObject("user_id", UUID.class),
+                        resultSet.getString("full_name"),
                         resultSet.getString("password_hash"),
                         resultSet.getObject("business_id", UUID.class),
                         resultSet.getString("role")))
@@ -141,6 +144,7 @@ public class SessionService {
                 token,
                 expiresAt,
                 user.userId(),
+                user.fullName(),
                 user.businessId(),
                 user.role());
     }
@@ -191,13 +195,14 @@ public class SessionService {
         }
     }
 
-    private record LoginCandidate(UUID userId, String passwordHash, UUID businessId, String role) {
+    private record LoginCandidate(UUID userId, String fullName, String passwordHash, UUID businessId, String role) {
     }
 
     public record LoginResult(
             String accessToken,
             Instant expiresAt,
             UUID userId,
+            String fullName,
             UUID businessId,
             String role) {
     }
